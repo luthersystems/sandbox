@@ -97,7 +97,9 @@
                (dissoc (mk-test-claimant) "surname")
                (dissoc (mk-test-claimant) "dob")
                (dissoc (mk-test-claimant) "nationality")
-               (assoc (mk-test-claimant) "nationality" "GB")))
+               (assoc (mk-test-claimant) "nationality" "GB")
+               (assoc (mk-test-claimant) "nationality" 5)
+               (vector (mk-test-claimant))))
     ;; A refused input commits nothing: the claim still waits for it.
     (assert-string= "claimant" (get (claim-view run) "label"))))
 

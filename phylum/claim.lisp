@@ -47,7 +47,8 @@
 ;; It is a libschema validator (package s), not JSON Schema text. A
 ;; validator checks the decoded input with the same Lisp predicates the
 ;; phylum uses for any other value. So the flow needs no second schema
-;; language, and substrate checks the input without a JSON Schema library.
+;; language, and its input check runs in Lisp, not in a JSON Schema
+;; library.
 (set 'claimant-field
      (s:make-validator "claimant-field" s:string (s:lengte 1)))
 (set 'claimant-nationality
