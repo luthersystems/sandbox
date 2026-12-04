@@ -37,21 +37,30 @@
 (defun claim-event (sys req key)
   (assoc (mk-event sys req :msp "Org1MSP") "idempotency_key" key))
 
-;; claimant-schema is the JSON schema of the claimant input. Substrate checks
-;; it before the input reaches the flow and refuses a bad input with a
-;; "schema" error that commits nothing. It requires every field the
-;; identity check reads (mk-equifax-req needs forename, surname and dob),
-;; so a bad claimant is refused at the API, not failed inside the flow.
+;; claimant-schema checks the claimant input. Substrate runs it before the
+;; input reaches the flow and refuses a bad input with a "schema" error that
+;; commits nothing. It requires every field the identity check reads
+;; (mk-equifax-req needs forename, surname and dob), so a bad claimant is
+;; refused at the API, not failed inside the flow. It allows the other
+;; fields the oracle sends, such as the address.
+;;
+;; It is a libschema validator (package s), not JSON Schema text. A
+;; validator checks the decoded input with the same Lisp predicates the
+;; phylum uses for any other value. So the flow needs no second schema
+;; language, and substrate checks the input without a JSON Schema library.
+(set 'claimant-field
+     (s:make-validator "claimant-field" s:string (s:lengte 1)))
+(set 'claimant-nationality
+     (s:make-validator "claimant-nationality"
+                       s:string
+                       (s:regexp "^NATIONALITY_[A-Z]+$")))
 (set 'claimant-schema
-     (json:dump-string
-       (sorted-map "type" "object"
-                   "required" (vector "forename" "surname" "dob" "nationality")
-                   "properties" (sorted-map
-                                  "forename" (sorted-map "type" "string" "minLength" 1)
-                                  "surname" (sorted-map "type" "string" "minLength" 1)
-                                  "dob" (sorted-map "type" "string" "minLength" 1)
-                                  "nationality" (sorted-map "type" "string"
-                                                            "pattern" "^NATIONALITY_[A-Z]+$")))))
+     (s:make-validator "claimant"
+                       s:sorted-map
+                       (s:has-key "forename" claimant-field)
+                       (s:has-key "surname" claimant-field)
+                       (s:has-key "dob" claimant-field)
+                       (s:has-key "nationality" claimant-nationality)))
 
 ;; claim is the claim process. details is the body of the create_claim
 ;; request: date_of_accident, damage_amount and claim_reason.
