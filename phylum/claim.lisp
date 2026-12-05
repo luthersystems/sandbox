@@ -37,21 +37,37 @@
 (defun claim-event (sys req key)
   (assoc (mk-event sys req :msp "Org1MSP") "idempotency_key" key))
 
-;; claimant-schema is the JSON schema of the claimant input. Substrate checks
-;; it before the input reaches the flow and refuses a bad input with a
-;; "schema" error that commits nothing. It requires every field the
-;; identity check reads (mk-equifax-req needs forename, surname and dob),
-;; so a bad claimant is refused at the API, not failed inside the flow.
+;; claimant-schema checks the claimant input. Substrate runs it before the
+;; input reaches the flow and refuses a bad input with a "schema" error that
+;; commits nothing. It requires every field the identity check reads
+;; (mk-equifax-req needs forename, surname and dob), so a bad claimant is
+;; refused at the API, not failed inside the flow. It allows the other
+;; fields the oracle sends, such as the address.
+;;
+;; It is a libschema validator (package s), not JSON Schema text: the same
+;; validators the phylum uses for its other values, which substrate's Go
+;; libschema runs on the decoded input. So the flow needs no second schema
+;; language and substrate needs no JSON Schema library.
+;;
+;; A validator is not JSON, so substrate cannot freeze it with the run: the
+;; claimant label is dynamic, a lazy defflow migration does not move runs
+;; that wait there, and each input is checked with the validator of the
+;; phylum version the run is on. Whether an input passes also follows
+;; libschema's rules in the substrate release, so upgrade every peer of a
+;; channel together.
+(set 'claimant-field
+     (s:make-validator "claimant-field" s:string (s:lengte 1)))
+(set 'claimant-nationality
+     (s:make-validator "claimant-nationality"
+                       s:string
+                       (s:regexp "^NATIONALITY_[A-Z]+$")))
 (set 'claimant-schema
-     (json:dump-string
-       (sorted-map "type" "object"
-                   "required" (vector "forename" "surname" "dob" "nationality")
-                   "properties" (sorted-map
-                                  "forename" (sorted-map "type" "string" "minLength" 1)
-                                  "surname" (sorted-map "type" "string" "minLength" 1)
-                                  "dob" (sorted-map "type" "string" "minLength" 1)
-                                  "nationality" (sorted-map "type" "string"
-                                                            "pattern" "^NATIONALITY_[A-Z]+$")))))
+     (s:make-validator "claimant"
+                       s:sorted-map
+                       (s:has-key "forename" claimant-field)
+                       (s:has-key "surname" claimant-field)
+                       (s:has-key "dob" claimant-field)
+                       (s:has-key "nationality" claimant-nationality)))
 
 ;; claim is the claim process. details is the body of the create_claim
 ;; request: date_of_accident, damage_amount and claim_reason.

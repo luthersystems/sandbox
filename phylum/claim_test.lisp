@@ -85,7 +85,7 @@
          [again (start-test-claim "k3")])
     (assert-string= run again)))
 
-(test "a claimant without a required field is refused"
+(test "a claimant with a missing or bad field is refused"
   (let* ([run (start-test-claim "k4")])
     (map 'list
          (lambda (bad)
@@ -93,10 +93,18 @@
                   [refusal (flow-test:rejection 'claim "in:claimant" run bad gen)])
              (assert-string= "schema" (get refusal "error"))))
          (list (assoc (mk-test-claimant) "forename" "")
+               (assoc (mk-test-claimant) "forename" 5)
                (dissoc (mk-test-claimant) "surname")
                (dissoc (mk-test-claimant) "dob")
                (dissoc (mk-test-claimant) "nationality")
-               (assoc (mk-test-claimant) "nationality" "GB")))
+               (assoc (mk-test-claimant) "nationality" "GB")
+               (assoc (mk-test-claimant) "nationality" "NATIONALITY_gb")
+               (assoc (mk-test-claimant) "nationality" "NATIONALITY_GB\n")
+               (assoc (mk-test-claimant) "surname" "")
+               (assoc (mk-test-claimant) "dob" "")
+               (assoc (mk-test-claimant) "forename" ())
+               (assoc (mk-test-claimant) "nationality" 5)
+               (vector (mk-test-claimant))))
     ;; A refused input commits nothing: the claim still waits for it.
     (assert-string= "claimant" (get (claim-view run) "label"))))
 
