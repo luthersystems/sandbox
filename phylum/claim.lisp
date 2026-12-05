@@ -44,11 +44,17 @@
 ;; refused at the API, not failed inside the flow. It allows the other
 ;; fields the oracle sends, such as the address.
 ;;
-;; It is a libschema validator (package s), not JSON Schema text. A
-;; validator checks the decoded input with the same Lisp predicates the
-;; phylum uses for any other value. So the flow needs no second schema
-;; language, and its input check runs in Lisp, not in a JSON Schema
-;; library.
+;; It is a libschema validator (package s), not JSON Schema text: the same
+;; validators the phylum uses for its other values, which substrate's Go
+;; libschema runs on the decoded input. So the flow needs no second schema
+;; language and substrate needs no JSON Schema library.
+;;
+;; A validator is not JSON, so substrate cannot freeze it with the run: the
+;; claimant label is dynamic, a lazy defflow migration does not move runs
+;; that wait there, and each input is checked with the validator of the
+;; phylum version the run is on. Whether an input passes also follows
+;; libschema's rules in the substrate release, so upgrade every peer of a
+;; channel together.
 (set 'claimant-field
      (s:make-validator "claimant-field" s:string (s:lengte 1)))
 (set 'claimant-nationality

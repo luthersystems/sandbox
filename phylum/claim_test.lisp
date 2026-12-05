@@ -98,6 +98,11 @@
                (dissoc (mk-test-claimant) "dob")
                (dissoc (mk-test-claimant) "nationality")
                (assoc (mk-test-claimant) "nationality" "GB")
+               (assoc (mk-test-claimant) "nationality" "NATIONALITY_gb")
+               (assoc (mk-test-claimant) "nationality" "NATIONALITY_GB\n")
+               (assoc (mk-test-claimant) "surname" "")
+               (assoc (mk-test-claimant) "dob" "")
+               (assoc (mk-test-claimant) "forename" ())
                (assoc (mk-test-claimant) "nationality" 5)
                (vector (mk-test-claimant))))
     ;; A refused input commits nothing: the claim still waits for it.
