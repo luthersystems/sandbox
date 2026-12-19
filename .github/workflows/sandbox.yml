@@ -126,10 +126,12 @@ jobs:
       - uses: actions/checkout@v7
       - name: Install k3d
         run: |
-          curl -fsSLo k3d "https://github.com/k3d-io/k3d/releases/download/${K3D_VERSION}/k3d-linux-amd64"
-          echo "${K3D_SHA256}  k3d" | sha256sum -c -
-          sudo install -m 0755 k3d /usr/local/bin/k3d
-          rm k3d
+          # Download outside the checkout: its k3d/ directory (the mars
+          # project) would stop curl from writing a file named k3d there.
+          bin="${RUNNER_TEMP}/k3d"
+          curl -fsSLo "$bin" "https://github.com/k3d-io/k3d/releases/download/${K3D_VERSION}/k3d-linux-amd64"
+          echo "${K3D_SHA256}  ${bin}" | sha256sum -c -
+          sudo install -m 0755 "$bin" /usr/local/bin/k3d
       - name: Start the sandbox on k3d
         run: script -q -e -c "make k3d-up"
       - name: Check the network
