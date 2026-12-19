@@ -186,15 +186,22 @@ again safely.
 
 First we'll run the sample application with a local instance of the Luther
 platform (gateway, common operations script, and a fabric network).
-Run `make up` to bring up a local docker network running the application and
-platform containers.
+Run `make up` to bring up the application and platform on a local Kubernetes
+cluster (k3d, k3s in Docker), deployed by the same mars roles and Helm charts
+that deploy a sandbox on EKS ([k3d/README.md](k3d/README.md)). It needs
+Docker, [k3d](https://k3d.io) and kubectl.
 
 ```bash
 make up
 ```
 
-After this completes successfully run `docker ps` which lists the running
-containers. The REST/JSON API is accessible from your localhost on port 8080
+`make up` also starts Prometheus and Grafana, with mars's dashboards, on
+http://localhost:3000, and `make gcx ARGS="..."` queries them with gcx,
+Grafana's CLI for agents (see [k3d/README.md](k3d/README.md)).
+
+After this completes successfully run `make k3d-check`, and `kubectl get
+pods -A` with the kubeconfig in `build/k3d/kubeconfig` lists the running
+pods. The REST/JSON API is accessible from your localhost on port 8080
 which can be spot-tested using cURL and jq:
 
 ```bash
@@ -220,6 +227,13 @@ Running `docker ps` again will show all the containers have been removed.
 The ports the network publishes (8080 for the API, 9600 for the oracle's
 metrics) bind to `127.0.0.1` only. The local network has no real
 authentication, so other machines on your network cannot reach it.
+
+#### The Docker Compose network
+
+`FABRIC_COMPOSE=true` runs `make up`, `down`, `upgrade` and `integration` on
+the earlier Docker Compose network instead of k3d, for now. The licence file,
+`FABRIC_IMAGE_NS` and tracing below apply to it; on k3d the gateway always
+runs in demo mode. See [k3d/README.md](k3d/README.md).
 
 #### Luther licence
 
@@ -400,12 +414,14 @@ more advanced features.
 ### Application tracing (OpenTelemetry)
 
 The oracle, the gateway and the chaincode can send trace spans over OTLP.
-Tracing is off by default. Turn it on with `TRACING=1`:
+Tracing is off by default. Turn it on with `TRACING=1`. The tracing stack
+joins the Docker Compose network, so `make up` needs `FABRIC_COMPOSE=true`
+with it (`make up-tracing` sets both):
 
 ```bash
-make up TRACING=1      # or: make up-tracing
+make up TRACING=1 FABRIC_COMPOSE=true      # or: make up-tracing
 make integration
-make down              # also stops the tracing stack
+make down  # stops the network and the tracing stack
 ```
 
 `make mem-up TRACING=1` (or `make mem-up-tracing`) does the same for the

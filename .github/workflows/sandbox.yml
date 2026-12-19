@@ -51,8 +51,12 @@ jobs:
           go-version-file: go.mod
       # golangci-lint runs in the shared Quality workflow
       # (.github/workflows/quality.yml), with one version for every repo.
+      # The e2e tests run here on the compose network, while it is still an
+      # option; the k3d job runs them on the default, k3d.
       - name: Run CI tests
         run: script -q -e -c "make citest"
+        env:
+          FABRIC_COMPOSE: "true"
       # Check the oracle image with the build-harden kit
       # (luthersystems/buildenv#163). The shared action holds the one copy of
       # the check, so a fix reaches this repo when v1 moves. make harden-env
@@ -91,6 +95,9 @@ jobs:
     if: needs.changes.outputs.code != 'false'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
+    # The tracing stack joins the compose network.
+    env:
+      FABRIC_COMPOSE: "true"
     steps:
       - uses: actions/checkout@v7
       - name: Setup Go
@@ -107,6 +114,55 @@ jobs:
         if: failure()
         run: docker logs otelcol; docker logs tempo
       - name: Stop the network
+        if: always()
+        run: make down
+
+  # make up as a developer runs it: the Fabric network, phylum, gateway and
+  # oracle on a k3d cluster (k3d.mk), deployed by the mars roles and charts
+  # of a deployed sandbox, from the mars release MARS_VERSION pins, then the
+  # e2e tests. The build job runs the same tests on the compose network.
+  k3d:
+    needs: changes
+    if: needs.changes.outputs.code != 'false'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      K3D_VERSION: v5.9.0
+      K3D_SHA256: 06d8f25bc3a971c4eb29e0ff08429b180402db0f4dec838c9eac427e296800a0
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install k3d
+        run: |
+          # Download outside the checkout: its k3d/ directory (the mars
+          # project) would stop curl from writing a file named k3d there.
+          bin="${RUNNER_TEMP}/k3d"
+          curl -fsSLo "$bin" "https://github.com/k3d-io/k3d/releases/download/${K3D_VERSION}/k3d-linux-amd64"
+          echo "${K3D_SHA256}  ${bin}" | sha256sum -c -
+          sudo install -m 0755 "$bin" /usr/local/bin/k3d
+      - name: Start the sandbox on k3d
+        run: script -q -e -c "make up"
+      - name: Check the network
+        run: make k3d-check
+      - name: Run the e2e tests
+        run: script -q -e -c "make integration"
+      # Prometheus scraped the gateway and oracle the tests just used, and
+      # Grafana answers gcx, so the monitoring that make up adds works.
+      - name: Query the metrics through Grafana with gcx
+        run: |
+          out="$(make -s gcx ARGS="metrics query 'count(up == 1)' -d prometheus -o json")"
+          echo "$out"
+          echo "$out" | grep -q '"value"'
+      - name: Show the cluster
+        if: failure()
+        run: |
+          build/fnb-k3d-*/k3d.sh kubectl get pods,pvc -A -o wide || true
+          build/fnb-k3d-*/k3d.sh kubectl -n sandbox logs deploy/umbrella-oracle --tail=100 || true
+          build/fnb-k3d-*/k3d.sh kubectl -n sandbox logs deploy/umbrella-shiroclient --tail=100 || true
+        env:
+          K3D_CLUSTER: sandbox
+          K3D_WORK: build/k3d
+          K3D_PROJECT: k3d
+      - name: Stop the sandbox
         if: always()
         run: make down
 
@@ -137,7 +193,7 @@ jobs:
     # then fails the gate below. A gate that did not run, or was skipped,
     # could count as passing for the required check.
     if: always()
-    needs: [changes, build, fabric-network, tracing, actionlint]
+    needs: [changes, build, fabric-network, tracing, k3d, actionlint]
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     steps:

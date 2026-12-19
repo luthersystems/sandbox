@@ -1,0 +1,9 @@
+---
+# The sandbox gateway and oracle on the k3d network, by mars's umbrella role
+# (values in inventories/k3d/group_vars/all/sandbox.yaml). make k3d-up runs
+# it after mars's fabric.yaml and phylum.yaml.
+- name: Sandbox services
+  hosts: tag_Component_bastion
+  gather_facts: true
+  roles:
+    - umbrella

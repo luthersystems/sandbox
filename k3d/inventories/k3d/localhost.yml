@@ -1,0 +1,14 @@
+# The plays run in the mars container, which joins the k3d cluster's Docker
+# network (k3d.sh passes MARS_NETWORK). The fabric playbooks of a deployed
+# network target tag_Component_bastion, the host that holds the cluster
+# credentials on AWS; here that host is the mars container itself.
+all:
+  hosts:
+    localhost:
+      ansible_host: localhost
+      ansible_connection: local
+      ansible_python_interpreter: /opt/mars_venv/bin/python
+  children:
+    tag_Component_bastion:
+      hosts:
+        localhost:

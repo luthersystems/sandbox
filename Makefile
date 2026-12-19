@@ -160,18 +160,45 @@ tracing-up: tracing-down
 tracing-down:
 	-${TRACING_COMPOSE} down --volumes
 
+# up runs the Fabric network, the gateway and the oracle on a local k3d
+# cluster (k3d.mk), deployed by the mars roles and Helm charts that deploy a
+# sandbox on EKS, so a role or chart can be debugged locally.
+# FABRIC_COMPOSE=true runs them in docker compose instead, as before; that
+# path goes away once the k3d one has been in use for a while. Tracing joins
+# the compose network, so TRACING needs FABRIC_COMPOSE for now.
+FABRIC_COMPOSE ?=
+FABRIC_COMPOSE_ON=$(filter 1 true yes on,${FABRIC_COMPOSE})
+
+# k3d-up stops a compose or mem-up network first, as compose-up does: a
+# stale oracle on localhost:8080 would take the tests.
 .PHONY: up
-up: all service-down tracing-down storage-down storage-up $(if ${TRACING_ON},tracing-up) service-up
+up: $(if ${FABRIC_COMPOSE_ON},compose-up,compose-down mem-down k3d-up)
 	@
 
+# k3d-up comes from k3d.mk; it has no tracing stack yet.
+k3d-up: k3d-no-tracing
+.PHONY: k3d-no-tracing
+k3d-no-tracing:
+	@test -z "${TRACING_ON}" || 		{ echo "TRACING runs on the compose network: use it with FABRIC_COMPOSE=true" >&2; exit 1; }
+
+.PHONY: compose-up
+compose-up: all service-down tracing-down storage-down storage-up $(if ${TRACING_ON},tracing-up) service-up
+	@
+
+# down stops whichever network runs: k3d, compose (with its tracing stack)
+# or mem-up. Each part ignores a network that is not there.
 .PHONY: down
-down: service-down tracing-down storage-down
+down: k3d-down compose-down mem-down
+	@
+
+.PHONY: compose-down
+compose-down: service-down tracing-down storage-down
 	@
 
 # up-tracing and mem-up-tracing are short for up and mem-up with TRACING=1.
 .PHONY: up-tracing
 up-tracing:
-	$(MAKE) up TRACING=1
+	$(MAKE) up TRACING=1 FABRIC_COMPOSE=true
 
 .PHONY: mem-up-tracing
 mem-up-tracing:
@@ -182,7 +209,11 @@ init:
 	-cd fabric && $(MAKE) init
 
 .PHONY: upgrade
-upgrade: all service-down init service-up
+upgrade: $(if ${FABRIC_COMPOSE_ON},compose-upgrade,k3d-upgrade)
+	@
+
+.PHONY: compose-upgrade
+compose-upgrade: all service-down init service-up
 	@
 
 .PHONY: mem-up
@@ -233,7 +264,13 @@ integrationcitest:
 .PHONY: integration
 integration:
 	./scripts/wait-for-oracle.sh
-	@cd tests && $(MAKE) test-docker
+	@# martin joins byfn when a compose or mem-up network has it, as before;
+	@# on k3d it reaches the forwarded oracle on the host's network.
+	@if docker network inspect byfn >/dev/null 2>&1; then \
+		cd tests && $(MAKE) test-docker; \
+	else \
+		cd tests && $(MAKE) test-k3d; \
+	fi
 
 .PHONY: repl
 repl: make-C/phylum/repl
@@ -289,3 +326,6 @@ publish: publish-docker
 docker-push: all
 	@
 
+
+# The sandbox on a local k3d cluster (k3d/README.md).
+include ${PROJECT_REL_DIR}/k3d.mk
