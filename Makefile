@@ -289,3 +289,6 @@ publish: publish-docker
 docker-push: all
 	@
 
+
+# The sandbox on a local k3d cluster (k3d/README.md).
+include ${PROJECT_REL_DIR}/k3d.mk

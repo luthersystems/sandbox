@@ -1,0 +1,51 @@
+---
+# The sandbox services on the network, by mars's umbrella role, with the
+# values of a deployed sandbox (sandbox-infrastructure-template
+# ansible/vars/umbrella.yaml) less what a local cluster lacks: the AWS load
+# balancer ingress, IAM roles, and a license (the gateway runs in demo mode,
+# as the compose network does without .luther-license.yaml).
+#
+# This file sorts after generated/, so it overrides mars's local settings.
+
+k3d_phylum_name: sandbox
+
+umbrella_namespace: sandbox
+umbrella_release_name: umbrella
+umbrella_charts:
+  - shiroclient
+  - oracle
+
+umbrella_values:
+  global:
+    orgName: luther
+    projectEnv: "{{ luther_env }}"
+    partOf: sandbox
+  shiroclient:
+    runMode: gateway
+    image:
+      tag: "{{ substrate_chaincode_version }}"
+    substrate:
+      version: "{{ substrate_chaincode_version }}"
+      demoMode: true
+    phylum:
+      name: "{{ k3d_phylum_name }}"
+      version: "{{ lookup('env', 'K3D_PHYLUM_VERSION') }}"
+    dlt:
+      organization: org1
+      domain: "{{ k8s_fabric_network_domain_root }}"
+      cryptoConfigSecret: "{{ k8s_fabric_crypto_config }}"
+    local: true
+  oracle:
+    # make k3d-up builds sandbox/oracle and imports it into the cluster, so
+    # the node must not try to pull it.
+    image:
+      repository: sandbox/oracle
+      tag: latest
+      pullPolicy: Never
+    app:
+      name: sandbox
+    env:
+      SANDBOX_ORACLE_VERBOSE: "true"
+      SANDBOX_ORACLE_PHYLUM_VERSION: "{{ lookup('env', 'K3D_PHYLUM_VERSION') }}"
+      # The chart names the gateway's Service <release>-shiroclient.
+      SANDBOX_ORACLE_GATEWAY_ENDPOINT: "http://{{ umbrella_release_name }}-shiroclient"

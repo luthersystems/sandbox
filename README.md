@@ -221,6 +221,13 @@ The ports the network publishes (8080 for the API, 9600 for the oracle's
 metrics) bind to `127.0.0.1` only. The local network has no real
 authentication, so other machines on your network cannot reach it.
 
+#### On Kubernetes (k3d)
+
+`make k3d-up` runs the same application on a local Kubernetes cluster (k3d),
+made by the mars roles and Helm charts that make a deployed sandbox, and
+`make k3d-integration` runs the same tests against it. See
+[k3d/README.md](k3d/README.md).
+
 #### Luther licence
 
 Without a licence the gateway runs in demo mode, which stops the network

@@ -37,6 +37,15 @@ build: ${POSTMAN_JSON}
 test-docker:
 	${TESTS_DIR}/run-postman-collections-docker.sh ${LOCAL_POSTMAN_ENVIRONMENT}
 
+# The tests against make k3d-up's network. The oracle is a Service in the
+# cluster, which k3d-up forwards to the host's localhost:8080, so martin uses
+# the host's network instead of byfn. On macOS that needs Docker Desktop's
+# host networking (Settings, Resources, Network).
+.PHONY: test-k3d
+test-k3d:
+	${DOCKER_RUN} ${MARTIN_COMMON_OPTS} --network host ${MARTIN_IMAGE}:${MARTIN_VERSION} \
+		${MARTIN_BIND_DEST}/tests/run-postman-collections.sh K3d.postman_environment.json
+
 ${POSTMAN_JSON}: ${POSTMAN_SOURCE_FILES}
 	cd ../ && ./tests/cat-postman-collections-docker.sh > tests/$@
 
