@@ -51,8 +51,12 @@ jobs:
           go-version-file: go.mod
       # golangci-lint runs in the shared Quality workflow
       # (.github/workflows/quality.yml), with one version for every repo.
+      # The e2e tests run here on the compose network, while it is still an
+      # option; the k3d job runs them on the default, k3d.
       - name: Run CI tests
         run: script -q -e -c "make citest"
+        env:
+          FABRIC_COMPOSE: "true"
       # Check the oracle image with the build-harden kit
       # (luthersystems/buildenv#163). The shared action holds the one copy of
       # the check, so a fix reaches this repo when v1 moves. make harden-env
@@ -91,6 +95,9 @@ jobs:
     if: needs.changes.outputs.code != 'false'
     runs-on: ubuntu-22.04
     timeout-minutes: 30
+    # The tracing stack joins the compose network.
+    env:
+      FABRIC_COMPOSE: "true"
     steps:
       - uses: actions/checkout@v7
       - name: Setup Go
@@ -110,10 +117,10 @@ jobs:
         if: always()
         run: make down
 
-  # The sandbox on a k3d cluster (make k3d-up, k3d.mk): the Fabric network,
-  # phylum, gateway and oracle made by the mars roles that make a deployed
-  # sandbox, from the mars release MARS_VERSION pins, then the e2e tests.
-  # The build job runs the same tests on the compose network.
+  # make up as a developer runs it: the Fabric network, phylum, gateway and
+  # oracle on a k3d cluster (k3d.mk), deployed by the mars roles and charts
+  # of a deployed sandbox, from the mars release MARS_VERSION pins, then the
+  # e2e tests. The build job runs the same tests on the compose network.
   k3d:
     needs: changes
     if: needs.changes.outputs.code != 'false'
@@ -133,24 +140,24 @@ jobs:
           echo "${K3D_SHA256}  ${bin}" | sha256sum -c -
           sudo install -m 0755 "$bin" /usr/local/bin/k3d
       - name: Start the sandbox on k3d
-        run: script -q -e -c "make k3d-up"
+        run: script -q -e -c "make up"
       - name: Check the network
         run: make k3d-check
       - name: Run the e2e tests
-        run: script -q -e -c "make k3d-integration"
+        run: script -q -e -c "make integration"
       - name: Show the cluster
         if: failure()
         run: |
-          build/mars-k3d-*/k3d.sh kubectl get pods,pvc -A -o wide || true
-          build/mars-k3d-*/k3d.sh kubectl -n sandbox logs deploy/umbrella-oracle --tail=100 || true
-          build/mars-k3d-*/k3d.sh kubectl -n sandbox logs deploy/umbrella-shiroclient --tail=100 || true
+          build/fnb-k3d-*/k3d.sh kubectl get pods,pvc -A -o wide || true
+          build/fnb-k3d-*/k3d.sh kubectl -n sandbox logs deploy/umbrella-oracle --tail=100 || true
+          build/fnb-k3d-*/k3d.sh kubectl -n sandbox logs deploy/umbrella-shiroclient --tail=100 || true
         env:
           K3D_CLUSTER: sandbox
           K3D_WORK: build/k3d
           K3D_PROJECT: k3d
       - name: Stop the sandbox
         if: always()
-        run: make k3d-down
+        run: make down
 
   # Fails a PR that would land an invalid workflow file. GitHub itself does
   # not: it rejects the file only when the workflow is triggered, so a broken

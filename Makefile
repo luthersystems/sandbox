@@ -160,18 +160,41 @@ tracing-up: tracing-down
 tracing-down:
 	-${TRACING_COMPOSE} down --volumes
 
+# up runs the Fabric network, the gateway and the oracle on a local k3d
+# cluster (k3d.mk), deployed by the mars roles and Helm charts that deploy a
+# sandbox on EKS, so a role or chart can be debugged locally.
+# FABRIC_COMPOSE=true runs them in docker compose instead, as before; that
+# path goes away once the k3d one has been in use for a while. Tracing joins
+# the compose network, so TRACING needs FABRIC_COMPOSE for now.
+FABRIC_COMPOSE ?=
+FABRIC_COMPOSE_ON=$(filter 1 true yes on,${FABRIC_COMPOSE})
+
 .PHONY: up
-up: all service-down tracing-down storage-down storage-up $(if ${TRACING_ON},tracing-up) service-up
+up: $(if ${FABRIC_COMPOSE_ON},compose-up,k3d-up)
+	@
+
+# k3d-up comes from k3d.mk; it has no tracing stack yet.
+k3d-up: k3d-no-tracing
+.PHONY: k3d-no-tracing
+k3d-no-tracing:
+	@test -z "${TRACING_ON}" || 		{ echo "TRACING runs on the compose network: use it with FABRIC_COMPOSE=true" >&2; exit 1; }
+
+.PHONY: compose-up
+compose-up: all service-down tracing-down storage-down storage-up $(if ${TRACING_ON},tracing-up) service-up
 	@
 
 .PHONY: down
-down: service-down tracing-down storage-down
+down: $(if ${FABRIC_COMPOSE_ON},compose-down,k3d-down)
+	@
+
+.PHONY: compose-down
+compose-down: service-down tracing-down storage-down
 	@
 
 # up-tracing and mem-up-tracing are short for up and mem-up with TRACING=1.
 .PHONY: up-tracing
 up-tracing:
-	$(MAKE) up TRACING=1
+	$(MAKE) up TRACING=1 FABRIC_COMPOSE=true
 
 .PHONY: mem-up-tracing
 mem-up-tracing:
@@ -182,7 +205,11 @@ init:
 	-cd fabric && $(MAKE) init
 
 .PHONY: upgrade
-upgrade: all service-down init service-up
+upgrade: $(if ${FABRIC_COMPOSE_ON},compose-upgrade,k3d-upgrade)
+	@
+
+.PHONY: compose-upgrade
+compose-upgrade: all service-down init service-up
 	@
 
 .PHONY: mem-up
@@ -233,7 +260,7 @@ integrationcitest:
 .PHONY: integration
 integration:
 	./scripts/wait-for-oracle.sh
-	@cd tests && $(MAKE) test-docker
+	@cd tests && $(MAKE) $(if ${FABRIC_COMPOSE_ON},test-docker,test-k3d)
 
 .PHONY: repl
 repl: make-C/phylum/repl
