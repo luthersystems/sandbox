@@ -107,6 +107,8 @@ k3d-monitoring: ${FNB_K3D_DIR}/k3d.sh
 	${K3D_SH} monitoring
 	$(MAKE) k3d-port-forward-grafana
 
+# gcx runs as the caller's uid, which has no home in its image: HOME=/tmp
+# gives it a writable place for its lock files.
 # gcx reads its Grafana from GCX_CONFIG_FILE. The local Grafana's login is
 # admin/admin (mars's local.yaml), and a container has no OS keychain, so
 # the file keeps it in plaintext (GCX_KEYCHAIN=off), mode 0600 under build/.
@@ -115,7 +117,7 @@ k3d-monitoring: ${FNB_K3D_DIR}/k3d.sh
 ${GCX_CONFIG_FILE}:
 	mkdir -p $(dir $@)
 	docker run --rm --network host -u "$$(id -u):$$(id -g)" \
-		-v $(dir $@):/gcx -e GCX_CONFIG=/gcx/config.yaml -e GCX_KEYCHAIN=off \
+		-v $(dir $@):/gcx -e GCX_CONFIG=/gcx/config.yaml -e GCX_KEYCHAIN=off -e HOME=/tmp \
 		-e GRAFANA_PASSWORD=admin ${GCX_IMAGE} \
 		login local --server http://localhost:3000 --basic-auth --user admin --org-id 1 --yes
 
@@ -123,7 +125,7 @@ ${GCX_CONFIG_FILE}:
 # For example: make gcx ARGS="metrics query 'ledger_blockchain_height' -d prometheus"
 gcx: ${GCX_CONFIG_FILE}
 	docker run --rm --network host -u "$$(id -u):$$(id -g)" \
-		-v $(dir ${GCX_CONFIG_FILE}):/gcx:ro -e GCX_CONFIG=/gcx/config.yaml \
+		-v $(dir ${GCX_CONFIG_FILE}):/gcx:ro -e GCX_CONFIG=/gcx/config.yaml -e HOME=/tmp \
 		${GCX_IMAGE} ${ARGS}
 
 .PHONY: k3d-check
