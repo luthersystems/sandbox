@@ -145,6 +145,13 @@ jobs:
         run: make k3d-check
       - name: Run the e2e tests
         run: script -q -e -c "make integration"
+      # Prometheus scraped the gateway and oracle the tests just used, and
+      # Grafana answers gcx, so the monitoring that make up adds works.
+      - name: Query the metrics through Grafana with gcx
+        run: |
+          out="$(make -s gcx ARGS="metrics query 'count(up == 1)' -d prometheus -o json")"
+          echo "$out"
+          echo "$out" | grep -q '"value"'
       - name: Show the cluster
         if: failure()
         run: |

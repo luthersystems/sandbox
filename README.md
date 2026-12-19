@@ -195,6 +195,10 @@ Docker, [k3d](https://k3d.io) and kubectl.
 make up
 ```
 
+`make up` also starts Prometheus and Grafana, with mars's dashboards, on
+http://localhost:3000, and `make gcx ARGS="..."` queries them with gcx,
+Grafana's CLI for agents (see [k3d/README.md](k3d/README.md)).
+
 After this completes successfully run `make k3d-check`, and `kubectl get
 pods -A` with the kubeconfig in `build/k3d/kubeconfig` lists the running
 pods. The REST/JSON API is accessible from your localhost on port 8080

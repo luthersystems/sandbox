@@ -7,8 +7,10 @@ deploy each piece, so a chart or role that breaks on a cluster breaks here
 the same way, and you can debug it with kubectl.
 
 ```sh
-make up            # about 5 minutes; the oracle is then on http://localhost:8080
+make up            # about 6 minutes; the oracle is then on http://localhost:8080
+                   # and Grafana, with mars's dashboards, on http://localhost:3000
 make integration   # the martin e2e tests against it
+make gcx ARGS="metrics query 'ledger_blockchain_height' -d prometheus"
 make upgrade       # the phylum and oracle you just built, on the running network
 make k3d-check     # every peer on the channel, chaincode committed
 make down
@@ -52,7 +54,38 @@ run in:
    role, with the values in `inventories/k3d/group_vars/all/sandbox.yaml`.
 7. A `kubectl port-forward` puts the oracle on `localhost:8080`.
 
+8. `k3d.sh monitoring`: mars's `local/k3d/monitoring.yaml` (below), and a
+   second forward puts Grafana on `localhost:3000`.
+
 `make upgrade` runs steps 4 to 7 again.
+
+## Metrics: Prometheus, Grafana and gcx
+
+`make up` also installs Prometheus and Grafana, by mars's
+`local/k3d/monitoring.yaml`, so the metrics and dashboards of a deployed
+network can be looked at, and debugged, on this one.
+`K3D_MONITORING=false make up` leaves them out (about a minute less, and
+less memory), and `make k3d-monitoring` adds them later.
+
+- Prometheus comes from mars's `prometheus` role, the one deployed clusters
+  run, with its Amazon Managed Prometheus remote write off. It scrapes every
+  Service that carries `prometheus.io/scrape`: the peer, orderer and CA, the
+  chaincode, the gateway (`:9602`) and the oracle (`:9600`), and cAdvisor
+  for each pod's CPU and memory.
+- Grafana 12 stands in for Amazon Managed Grafana, with Prometheus as its
+  data source and mars's dashboards in the `mars` folder (Fabric, Shiro
+  Gateway, Application, K8s Workers). Open http://localhost:3000; viewing
+  needs no login, and the admin login is admin/admin.
+- [gcx](https://grafana.com/docs/grafana-cloud/ai-tools/gcx/overview/) is
+  Grafana's CLI for people and coding agents. `make gcx ARGS="..."` runs it
+  from its image (`GCX_IMAGE`), logged in to this Grafana. The login is kept
+  in `build/gcx/config.yaml`, in plaintext because a container has no OS
+  keychain; `make down` removes it. With gcx on the host, use the same file:
+  `GCX_CONFIG=build/gcx/config.yaml gcx dashboards list`.
+
+The monitoring is installed after the app, not before the phylum: installed
+first, its start-up load on a 4-CPU machine left the first phylum reporting
+DOWN until the next `make upgrade`.
 
 The gateway runs in substrate's demo mode, as the compose network does
 without `.luther-license.yaml`: the network stops after 1,500 blocks or 7
