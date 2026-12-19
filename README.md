@@ -416,8 +416,8 @@ with it (`make up-tracing` sets both):
 
 ```bash
 make up TRACING=1 FABRIC_COMPOSE=true      # or: make up-tracing
-make integration FABRIC_COMPOSE=true
-make down FABRIC_COMPOSE=true  # also stops the tracing stack
+make integration
+make down  # stops the network and the tracing stack
 ```
 
 `make mem-up TRACING=1` (or `make mem-up-tracing`) does the same for the

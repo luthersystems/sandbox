@@ -66,15 +66,12 @@ k3d-upgrade: phylum portal-image ${FNB_K3D_DIR}/k3d.sh
 	$(MAKE) k3d-port-forward
 
 .PHONY: k3d-port-forward
-# The oracle on localhost:8080, as the compose network publishes it. The
-# forward runs in the background until k3d-down. nohup: CI runs make under
-# `script`, whose pty sends SIGHUP to the background forward when make
-# exits.
+# The oracle on localhost:8080, as the compose network publishes it, in the
+# background until k3d-down (scripts/k3d-port-forward.sh says why it waits
+# and checks).
 k3d-port-forward:
-	$(MAKE) k3d-port-forward-stop
-	nohup ${K3D_SH} kubectl -n sandbox port-forward svc/umbrella-oracle 8080:80 \
-		>${PROJECT_ABS_DIR}/build/k3d-port-forward.log 2>&1 & echo $$! >${K3D_PORT_FORWARD_PID}
-	@echo "Oracle: http://localhost:8080 (log build/k3d-port-forward.log)"
+	./scripts/k3d-port-forward.sh ${K3D_PORT_FORWARD_PID} \
+		${PROJECT_ABS_DIR}/build/k3d-port-forward.log ${K3D_SH} kubectl
 
 .PHONY: k3d-port-forward-stop
 # By its pid file, not pkill -f: a pattern would also match the shell make
@@ -88,11 +85,18 @@ k3d-check: ${FNB_K3D_DIR}/k3d.sh
 	${K3D_SH} check
 
 .PHONY: k3d-integration
+# The same as make integration while k3d runs.
 k3d-integration:
 	./scripts/wait-for-oracle.sh
 	@cd tests && $(MAKE) test-k3d
 
 .PHONY: k3d-down
+# Without the script (make clean removes build/), delete the cluster by
+# name, so a cluster is never left running behind a quiet success.
 k3d-down:
 	$(MAKE) k3d-port-forward-stop
-	-test ! -x ${FNB_K3D_DIR}/k3d.sh || ${K3D_SH} down
+	if [ -x ${FNB_K3D_DIR}/k3d.sh ]; then \
+		${K3D_SH} down; \
+	elif command -v k3d >/dev/null && k3d cluster get ${K3D_CLUSTER} >/dev/null 2>&1; then \
+		k3d cluster delete ${K3D_CLUSTER} && rm -rf ${K3D_WORK}; \
+	fi

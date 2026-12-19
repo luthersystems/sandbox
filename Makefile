@@ -169,8 +169,10 @@ tracing-down:
 FABRIC_COMPOSE ?=
 FABRIC_COMPOSE_ON=$(filter 1 true yes on,${FABRIC_COMPOSE})
 
+# k3d-up stops a compose or mem-up network first, as compose-up does: a
+# stale oracle on localhost:8080 would take the tests.
 .PHONY: up
-up: $(if ${FABRIC_COMPOSE_ON},compose-up,k3d-up)
+up: $(if ${FABRIC_COMPOSE_ON},compose-up,compose-down mem-down k3d-up)
 	@
 
 # k3d-up comes from k3d.mk; it has no tracing stack yet.
@@ -183,8 +185,10 @@ k3d-no-tracing:
 compose-up: all service-down tracing-down storage-down storage-up $(if ${TRACING_ON},tracing-up) service-up
 	@
 
+# down stops whichever network runs: k3d, compose (with its tracing stack)
+# or mem-up. Each part ignores a network that is not there.
 .PHONY: down
-down: $(if ${FABRIC_COMPOSE_ON},compose-down,k3d-down)
+down: k3d-down compose-down mem-down
 	@
 
 .PHONY: compose-down
@@ -260,7 +264,13 @@ integrationcitest:
 .PHONY: integration
 integration:
 	./scripts/wait-for-oracle.sh
-	@cd tests && $(MAKE) $(if ${FABRIC_COMPOSE_ON},test-docker,test-k3d)
+	@# martin joins byfn when a compose or mem-up network has it, as before;
+	@# on k3d it reaches the forwarded oracle on the host's network.
+	@if docker network inspect byfn >/dev/null 2>&1; then \
+		cd tests && $(MAKE) test-docker; \
+	else \
+		cd tests && $(MAKE) test-k3d; \
+	fi
 
 .PHONY: repl
 repl: make-C/phylum/repl
