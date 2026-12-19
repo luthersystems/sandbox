@@ -22,7 +22,7 @@
 # script, and MARS_DEV_ROOT=<mars checkout> a checkout of the roles.
 
 FNB_K3D_VERSION ?= v0.1.3
-MARS_VERSION ?= v0.153.0
+MARS_VERSION ?= v0.154.0
 MARS_IMAGE ?= luthersystems/mars:${MARS_VERSION}
 FNB_IMAGE ?= ${NETWORK_BUILDER_IMAGE}:${FNB_K3D_VERSION}
 K3D_CLUSTER ?= sandbox
@@ -142,7 +142,7 @@ k3d-integration:
 k3d-down:
 	$(MAKE) k3d-port-forward-stop
 	rm -rf $(dir ${GCX_CONFIG_FILE})
-	if [ ${FNB_K3D_DIR}/k3d.sh ]; then \
+	if [ -x ${FNB_K3D_DIR}/k3d.sh ]; then \
 		${K3D_SH} down; \
 	elif command -v k3d >/dev/null && k3d cluster get ${K3D_CLUSTER} >/dev/null 2>&1; then \
 		k3d cluster delete ${K3D_CLUSTER} && rm -rf ${K3D_WORK}; \

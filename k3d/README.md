@@ -82,6 +82,9 @@ less memory), and `make k3d-monitoring` adds them later.
   in `build/gcx/config.yaml`, in plaintext because a container has no OS
   keychain; `make down` removes it. With gcx on the host, use the same file:
   `GCX_CONFIG=build/gcx/config.yaml gcx dashboards list`.
+  The container reaches Grafana's forward on the host's localhost, so on
+  macOS it needs Docker Desktop's host networking turned on, as `make
+  integration` does.
 
 The monitoring is installed after the app, not before the phylum: installed
 first, its start-up load on a 4-CPU machine left the first phylum reporting
