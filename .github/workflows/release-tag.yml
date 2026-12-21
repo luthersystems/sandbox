@@ -11,10 +11,14 @@ name: Release (tag)
 # release yet, and the version is vMAJOR.MINOR.PATCH without leading zeros
 # and newer than the latest tag.
 #
-# release_token: claude-app, because the tag must start release.yml (the luthersystems/oracle image build).
-# GitHub starts no workflow for a tag the default GITHUB_TOKEN creates, so
-# the official Claude App creates the release. Claude runs only the one
-# command the shared workflow builds and checks.
+# release_token: app, because the tag must start release.yml (the
+# luthersystems/oracle image build). GitHub starts no workflow for a tag the
+# default GITHUB_TOKEN creates, so the luther-release-tag App creates the
+# release. Its key lives only in KMS: the shared workflow sends this run's
+# OIDC token to a broker (common-infrastructure
+# github-org-admin/release_tag_app.tf), which checks the run is the shared
+# workflow on main and returns a one-hour token for this repository only. No
+# stored key or secret is involved.
 #
 # Leave `version` empty to auto-bump the patch component of the latest
 # vMAJOR.MINOR.PATCH tag; pass an explicit version for a minor or major bump.
@@ -40,11 +44,11 @@ jobs:
     # caller grants exactly what the shared workflow uses.
     permissions:
       actions: read # read the CI workflow's runs for the release commit
-      contents: read # verify the release; the Claude App token creates it
-      id-token: write # Bedrock role and the Claude App token
+      contents: read # verify the release; the release App's token creates it
+      id-token: write # the OIDC token the release broker checks
     uses: luthersystems/.github/.github/workflows/release-tag.yml@v1
     with:
       version: ${{ inputs.version }}
       dry_run: ${{ inputs.dry_run }}
       ci_workflow: sandbox.yml
-      release_token: claude-app
+      release_token: app
