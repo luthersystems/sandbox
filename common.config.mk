@@ -25,15 +25,21 @@ HARDEN_KIT=luthersystems/build-harden:v0.1.59@sha256:3721ba34c0e66a4a36c01dd83d0
 # See release notes: https://docs.luthersystems.com/luther/platform/release-notes
 # Substrate stays on the latest v2 release: v3 changes the phylum API, so
 # moving to it is a planned upgrade, not a version bump.
-SUBSTRATE_VERSION=v2.259.0
+# From v2.266.1 on, substrate keeps connector requests in a private data
+# collection of their own, connectorhub, so three versions move together:
+# connectorhub v0.0.32 or later reads it, and fabric-network-builder v0.1.4 or
+# later adds it to a new network. A network made by an older builder lacks it,
+# and each connector request on it fails. To replace it, run make down,
+# make -C fabric clean-generated and make up.
+SUBSTRATE_VERSION=v2.266.1
 CC_VERSION=${SUBSTRATE_VERSION}
 CHAINCODE_VERSION=${CC_VERSION}
 VERSION_SUBSTRATE=${CC_VERSION} # is this needed
 SHIROCLIENT_VERSION=${SUBSTRATE_VERSION}
-CONNECTORHUB_VERSION=v0.0.29
+CONNECTORHUB_VERSION=v0.0.32
 SHIROTESTER_VERSION=${SUBSTRATE_VERSION}
 # https://github.com/luthersystems/fabric-network-builder
-NETWORK_BUILDER_VERSION=v0.1.2
+NETWORK_BUILDER_VERSION=v0.1.4
 # https://hub.docker.com/r/luthersystems/martin (the e2e test runner)
 MARTIN_VERSION=v1.3.0
 

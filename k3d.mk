@@ -21,8 +21,8 @@
 # sandbox runs. FNB_K3D_DIR=<builder checkout>/k3d uses a checkout of the
 # script, and MARS_DEV_ROOT=<mars checkout> a checkout of the roles.
 
-FNB_K3D_VERSION ?= v0.1.3
-MARS_VERSION ?= v0.154.0
+FNB_K3D_VERSION ?= v0.1.4
+MARS_VERSION ?= v0.156.0
 MARS_IMAGE ?= luthersystems/mars:${MARS_VERSION}
 FNB_IMAGE ?= ${NETWORK_BUILDER_IMAGE}:${FNB_K3D_VERSION}
 K3D_CLUSTER ?= sandbox
